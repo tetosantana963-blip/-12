@@ -1,0 +1,460 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Researcher profile and preferred academic citation standards.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "preferredCitationStyle": {
+          "type": "string",
+          "enum": ["arabic_academic", "apa7", "mla", "chicago", "ieee", "harvard"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "preferredCitationStyle", "createdAt", "updatedAt"]
+    },
+    "AcademicProject": {
+      "title": "AcademicProject",
+      "description": "A scholarly book, dissertation, or peer-reviewed research manuscript targeting up to 250+ pages.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "documentType": {
+          "type": "string",
+          "enum": ["book", "thesis", "paper"]
+        },
+        "citationStyle": {
+          "type": "string",
+          "enum": ["arabic_academic", "apa7", "mla", "chicago", "ieee", "harvard"]
+        },
+        "targetPages": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "in_review", "finalized"]
+        },
+        "outlineSummary": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "formattingConfig": {
+          "type": "object",
+          "description": "Resolved or customized academic typography, margin, and indentation formatting rules for the project."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "authorName", "field", "documentType", "citationStyle", "targetPages", "status", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "A structural chapter within an academic project.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderIndex": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "objective": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "targetPages": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "drafted", "audited"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "projectId", "orderIndex", "title", "targetPages", "status", "createdAt", "updatedAt"]
+    },
+    "ManuscriptPage": {
+      "title": "ManuscriptPage",
+      "description": "An individual paginated academic page with body prose and bottom-of-page numbered footnotes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pageNumber": {
+          "type": "integer"
+        },
+        "sectionTitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 25000
+        },
+        "footnotes": {
+          "type": "array"
+        },
+        "wordCount": {
+          "type": "integer"
+        },
+        "humanityScore": {
+          "type": "number"
+        },
+        "linguisticScore": {
+          "type": "number"
+        },
+        "citationAuditStatus": {
+          "type": "string",
+          "enum": ["pending", "verified", "needs_review"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "projectId", "chapterId", "pageNumber", "content", "footnotes", "wordCount", "citationAuditStatus", "createdAt", "updatedAt"]
+    },
+    "AcademicSource": {
+      "title": "AcademicSource",
+      "description": "A verified bibliographic reference from an uploaded file, academic database search, or URL analysis.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "originType": {
+          "type": "string",
+          "enum": ["uploaded_file", "academic_search", "url_import"]
+        },
+        "databaseProvider": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "authors": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "publicationPlace": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "publisherOrJournal": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "doiOrUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "analyticalSummary": {
+          "type": "string",
+          "maxLength": 6000
+        },
+        "keyQuotes": {
+          "type": "array"
+        },
+        "extractedExcerpt": {
+          "type": "string",
+          "maxLength": 25000
+        },
+        "credibilityLevel": {
+          "type": "string",
+          "enum": ["peer_reviewed", "institutional", "preprint", "uploaded_primary"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["ar", "foreign"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "projectId", "originType", "databaseProvider", "title", "authors", "credibilityLevel", "keyQuotes", "createdAt", "updatedAt"]
+    },
+    "CodeDiagnostic": {
+      "title": "CodeDiagnostic",
+      "description": "Saved scientific code debugging and repair session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "originalCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30000
+        },
+        "fixedCode": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "diagnosisArabic": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "language", "originalCode", "createdAt", "updatedAt"]
+    },
+    "ChapterVersion": {
+      "title": "ChapterVersion",
+      "description": "Immutable/checkpointed chapter revision snapshot distinguishing manual edits from AI-assisted edits for side-by-side comparison.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterOrder": {
+          "type": "integer"
+        },
+        "chapterTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "editOrigin": {
+          "type": "string",
+          "enum": ["manual", "ai_authoring", "ai_rephrase", "ai_correction", "ai_autoformat", "ai_rewrite", "restore"]
+        },
+        "isAiEdit": {
+          "type": "boolean"
+        },
+        "aiFeatureName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetPageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetPageNumber": {
+          "type": "integer"
+        },
+        "snapshotText": {
+          "type": "string",
+          "maxLength": 55000
+        },
+        "aiModifiedSegments": {
+          "type": "array"
+        },
+        "wordCount": {
+          "type": "integer"
+        },
+        "avgLinguisticScore": {
+          "type": "number"
+        },
+        "avgHumanityScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "projectId", "chapterId", "chapterOrder", "chapterTitle", "versionNumber", "label", "editOrigin", "isAiEdit", "snapshotText", "aiModifiedSegments", "wordCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private researcher profile keyed by Firebase Auth UID."
+    },
+    "/projects/{projectId}": {
+      "schema": "AcademicProject",
+      "description": "Top-level academic books, theses, and papers owned by a researcher."
+    },
+    "/projects/{projectId}/chapters/{chapterId}": {
+      "schema": "Chapter",
+      "description": "Structured chapters belonging to a project."
+    },
+    "/projects/{projectId}/pages/{pageId}": {
+      "schema": "ManuscriptPage",
+      "description": "Individual paginated pages with per-page bottom footnotes."
+    },
+    "/projects/{projectId}/sources/{sourceId}": {
+      "schema": "AcademicSource",
+      "description": "Verified uploaded files, database citations, and URL sources linked to a project."
+    },
+    "/projects/{projectId}/chapterVersions/{versionId}": {
+      "schema": "ChapterVersion",
+      "description": "Version history snapshots per chapter with AI-modified segment markers."
+    },
+    "/codeDiagnostics/{diagId}": {
+      "schema": "CodeDiagnostic",
+      "description": "Scientific code repair logs owned by a researcher."
+    }
+  }
+}

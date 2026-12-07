@@ -1,0 +1,381 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+    function validTimestampCreate() {
+      return incoming().createdAt is timestamp
+        && incoming().updatedAt is timestamp
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+    }
+    function validTimestampUpdate() {
+      return incoming().createdAt is timestamp
+        && incoming().updatedAt is timestamp
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    // Entity Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'preferredCitationStyle', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'preferredCitationStyle', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 600))
+        && data.preferredCitationStyle in ['arabic_academic', 'apa7', 'mla', 'chicago', 'ieee', 'harvard'];
+    }
+
+    function isValidFormattingConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll(['presetStyle', 'marginTopCm', 'marginBottomCm', 'marginRightCm', 'marginLeftCm', 'firstLineIndentCm', 'hangingIndentCm', 'fontFamily', 'fontSizePt', 'lineSpacing', 'alignment', 'headingAlignment'])
+        && cfg.keys().hasOnly(['presetStyle', 'marginTopCm', 'marginBottomCm', 'marginRightCm', 'marginLeftCm', 'firstLineIndentCm', 'hangingIndentCm', 'fontFamily', 'fontSizePt', 'lineSpacing', 'alignment', 'headingAlignment', 'lastAutoFormattedAt'])
+        && cfg.presetStyle in ['arabic_academic', 'apa7', 'mla', 'chicago', 'ieee', 'harvard']
+        && cfg.marginTopCm is number && cfg.marginTopCm >= 0.5 && cfg.marginTopCm <= 6.0
+        && cfg.marginBottomCm is number && cfg.marginBottomCm >= 0.5 && cfg.marginBottomCm <= 6.0
+        && cfg.marginRightCm is number && cfg.marginRightCm >= 0.5 && cfg.marginRightCm <= 6.0
+        && cfg.marginLeftCm is number && cfg.marginLeftCm >= 0.5 && cfg.marginLeftCm <= 6.0
+        && cfg.firstLineIndentCm is number && cfg.firstLineIndentCm >= 0 && cfg.firstLineIndentCm <= 4.0
+        && cfg.hangingIndentCm is number && cfg.hangingIndentCm >= 0 && cfg.hangingIndentCm <= 4.0
+        && cfg.fontFamily is string && cfg.fontFamily.size() >= 1 && cfg.fontFamily.size() <= 120
+        && cfg.fontSizePt is number && cfg.fontSizePt >= 9 && cfg.fontSizePt <= 20
+        && cfg.lineSpacing is number && cfg.lineSpacing >= 1.0 && cfg.lineSpacing <= 3.0
+        && cfg.alignment in ['start', 'justify']
+        && cfg.headingAlignment in ['start', 'center']
+        && (!('lastAutoFormattedAt' in cfg) || (cfg.lastAutoFormattedAt is string && cfg.lastAutoFormattedAt.size() <= 60));
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'authorName', 'field', 'documentType', 'citationStyle', 'targetPages', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'subtitle', 'authorName', 'institution', 'field', 'documentType', 'citationStyle', 'targetPages', 'status', 'outlineSummary', 'formattingConfig', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 400))
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 200
+        && (!('institution' in data) || (data.institution is string && data.institution.size() <= 250))
+        && data.field is string && data.field.size() >= 1 && data.field.size() <= 120
+        && data.documentType in ['book', 'thesis', 'paper']
+        && data.citationStyle in ['arabic_academic', 'apa7', 'mla', 'chicago', 'ieee', 'harvard']
+        && data.targetPages is int && data.targetPages >= 1 && data.targetPages <= 2000
+        && data.status in ['draft', 'in_review', 'finalized']
+        && (!('outlineSummary' in data) || (data.outlineSummary is string && data.outlineSummary.size() <= 12000))
+        && (!('formattingConfig' in data) || isValidFormattingConfig(data.formattingConfig));
+    }
+
+    function isValidChapter(data, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'orderIndex', 'title', 'targetPages', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'orderIndex', 'title', 'objective', 'targetPages', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.orderIndex is int && data.orderIndex >= 1 && data.orderIndex <= 200
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && (!('objective' in data) || (data.objective is string && data.objective.size() <= 2500))
+        && data.targetPages is int && data.targetPages >= 1 && data.targetPages <= 500
+        && data.status in ['planned', 'drafted', 'audited'];
+    }
+
+    function isValidPage(data, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'chapterId', 'pageNumber', 'content', 'footnotes', 'wordCount', 'citationAuditStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'chapterId', 'pageNumber', 'sectionTitle', 'content', 'footnotes', 'wordCount', 'humanityScore', 'linguisticScore', 'citationAuditStatus', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.chapterId is string && isValidId(data.chapterId)
+        && data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 2000
+        && (!('sectionTitle' in data) || (data.sectionTitle is string && data.sectionTitle.size() <= 300))
+        && data.content is string && data.content.size() <= 25000
+        && data.footnotes is list && data.footnotes.size() <= 30
+        && (data.footnotes.size() == 0 || (
+          data.footnotes[0] is map
+          && data.footnotes[0].keys().hasAll(['marker', 'text'])
+          && data.footnotes[0].keys().hasOnly(['marker', 'text', 'sourceId', 'sourceTitle', 'doiOrUrl', 'pageRef'])
+          && data.footnotes[0].marker is string && data.footnotes[0].marker.size() <= 20
+          && data.footnotes[0].text is string && data.footnotes[0].text.size() <= 1500
+        ))
+        && data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 5000
+        && (!('humanityScore' in data) || (data.humanityScore is number && data.humanityScore >= 0 && data.humanityScore <= 100))
+        && (!('linguisticScore' in data) || (data.linguisticScore is number && data.linguisticScore >= 0 && data.linguisticScore <= 100))
+        && data.citationAuditStatus in ['pending', 'verified', 'needs_review'];
+    }
+
+    function isValidSource(data, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'originType', 'databaseProvider', 'title', 'authors', 'credibilityLevel', 'keyQuotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'originType', 'databaseProvider', 'title', 'authors', 'year', 'publicationPlace', 'publisherOrJournal', 'doiOrUrl', 'fileName', 'analyticalSummary', 'keyQuotes', 'extractedExcerpt', 'credibilityLevel', 'language', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.originType in ['uploaded_file', 'academic_search', 'url_import']
+        && data.databaseProvider is string && data.databaseProvider.size() >= 1 && data.databaseProvider.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 500
+        && data.authors is string && data.authors.size() >= 1 && data.authors.size() <= 400
+        && (!('year' in data) || (data.year is string && data.year.size() <= 20))
+        && (!('publicationPlace' in data) || (data.publicationPlace is string && data.publicationPlace.size() <= 200))
+        && (!('publisherOrJournal' in data) || (data.publisherOrJournal is string && data.publisherOrJournal.size() <= 300))
+        && (!('doiOrUrl' in data) || (data.doiOrUrl is string && data.doiOrUrl.size() <= 600))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 255))
+        && (!('analyticalSummary' in data) || (data.analyticalSummary is string && data.analyticalSummary.size() <= 6000))
+        && data.keyQuotes is list && data.keyQuotes.size() <= 20
+        && (data.keyQuotes.size() == 0 || (
+          data.keyQuotes[0] is map
+          && data.keyQuotes[0].keys().hasAll(['quote'])
+          && data.keyQuotes[0].keys().hasOnly(['quote', 'locationOrPage', 'contextNote'])
+          && data.keyQuotes[0].quote is string && data.keyQuotes[0].quote.size() <= 2000
+        ))
+        && (!('extractedExcerpt' in data) || (data.extractedExcerpt is string && data.extractedExcerpt.size() <= 25000))
+        && data.credibilityLevel in ['peer_reviewed', 'institutional', 'preprint', 'uploaded_primary']
+        && (!('language' in data) || data.language in ['ar', 'foreign']);
+    }
+
+    function isValidCodeDiag(data) {
+      return data.keys().hasAll(['ownerId', 'language', 'originalCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'language', 'originalCode', 'fixedCode', 'diagnosisArabic', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 50
+        && data.originalCode is string && data.originalCode.size() >= 1 && data.originalCode.size() <= 30000
+        && (!('fixedCode' in data) || (data.fixedCode is string && data.fixedCode.size() <= 30000))
+        && (!('diagnosisArabic' in data) || (data.diagnosisArabic is string && data.diagnosisArabic.size() <= 15000));
+    }
+
+    function isValidChapterVersion(data, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'chapterId', 'chapterOrder', 'chapterTitle', 'versionNumber', 'label', 'editOrigin', 'isAiEdit', 'snapshotText', 'aiModifiedSegments', 'wordCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'chapterId', 'chapterOrder', 'chapterTitle', 'versionNumber', 'label', 'editOrigin', 'isAiEdit', 'aiFeatureName', 'targetPageId', 'targetPageNumber', 'snapshotText', 'aiModifiedSegments', 'wordCount', 'avgLinguisticScore', 'avgHumanityScore', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.chapterId is string && isValidId(data.chapterId)
+        && data.chapterOrder is int && data.chapterOrder >= 1 && data.chapterOrder <= 200
+        && data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 300
+        && data.versionNumber is int && data.versionNumber >= 1 && data.versionNumber <= 5000
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 240
+        && data.editOrigin in ['manual', 'ai_authoring', 'ai_rephrase', 'ai_correction', 'ai_autoformat', 'ai_rewrite', 'restore']
+        && data.isAiEdit is bool
+        && (!('aiFeatureName' in data) || (data.aiFeatureName is string && data.aiFeatureName.size() <= 120))
+        && (!('targetPageId' in data) || (data.targetPageId is string && data.targetPageId.size() <= 128))
+        && (!('targetPageNumber' in data) || (data.targetPageNumber is int && data.targetPageNumber >= 1 && data.targetPageNumber <= 2000))
+        && data.snapshotText is string && data.snapshotText.size() <= 55000
+        && data.aiModifiedSegments is list && data.aiModifiedSegments.size() <= 40
+        && (data.aiModifiedSegments.size() == 0 || (
+          data.aiModifiedSegments[0] is string && data.aiModifiedSegments[0].size() <= 2000
+        ))
+        && data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 50000
+        && (!('avgLinguisticScore' in data) || (data.avgLinguisticScore is number && data.avgLinguisticScore >= 0 && data.avgLinguisticScore <= 100))
+        && (!('avgHumanityScore' in data) || (data.avgHumanityScore is number && data.avgHumanityScore >= 0 && data.avgHumanityScore <= 100));
+    }
+
+    function getParentProject(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId)).data;
+    }
+
+    function parentProjectEditable(projectId) {
+      return exists(/databases/$(database)/documents/projects/$(projectId))
+        && getParentProject(projectId).ownerId == request.auth.uid
+        && getParentProject(projectId).status != 'finalized';
+    }
+
+    function parentProjectReadable(projectId) {
+      return exists(/databases/$(database)/documents/projects/$(projectId))
+        && getParentProject(projectId).ownerId == request.auth.uid;
+    }
+
+    // Users Collection (PII isolated per owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && validTimestampCreate();
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && validTimestampUpdate()
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'preferredCitationStyle', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Projects Collection
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && validTimestampCreate();
+      allow update: if isVerifiedUser()
+        && isValidId(projectId)
+        && isOwner(existing().ownerId)
+        && existing().status != 'finalized'
+        && isValidProject(incoming())
+        && validTimestampUpdate()
+        && incoming().ownerId == existing().ownerId
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'authorName', 'institution', 'field', 'documentType', 'citationStyle', 'targetPages', 'outlineSummary', 'formattingConfig', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(projectId)
+        && isOwner(existing().ownerId)
+        && existing().status != 'finalized';
+
+      // Chapters Subcollection
+      match /chapters/{chapterId} {
+        allow get: if isValidId(projectId) && isValidId(chapterId) && parentProjectReadable(projectId) && isOwner(existing().ownerId);
+        allow list: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid && existing().projectId == projectId;
+        allow create: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(chapterId)
+          && isValidChapter(incoming(), projectId)
+          && validTimestampCreate()
+          && parentProjectEditable(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(chapterId)
+          && isOwner(existing().ownerId)
+          && isValidChapter(incoming(), projectId)
+          && validTimestampUpdate()
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && parentProjectEditable(projectId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['orderIndex', 'title', 'objective', 'targetPages', 'status', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(chapterId)
+          && isOwner(existing().ownerId)
+          && parentProjectEditable(projectId);
+      }
+
+      // Pages Subcollection
+      match /pages/{pageId} {
+        allow get: if isValidId(projectId) && isValidId(pageId) && parentProjectReadable(projectId) && isOwner(existing().ownerId);
+        allow list: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid && existing().projectId == projectId;
+        allow create: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(pageId)
+          && isValidPage(incoming(), projectId)
+          && validTimestampCreate()
+          && parentProjectEditable(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(pageId)
+          && isOwner(existing().ownerId)
+          && isValidPage(incoming(), projectId)
+          && validTimestampUpdate()
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && parentProjectEditable(projectId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['chapterId', 'pageNumber', 'sectionTitle', 'content', 'footnotes', 'wordCount', 'humanityScore', 'linguisticScore', 'citationAuditStatus', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(pageId)
+          && isOwner(existing().ownerId)
+          && parentProjectEditable(projectId);
+      }
+
+      // Academic Sources Subcollection
+      match /sources/{sourceId} {
+        allow get: if isValidId(projectId) && isValidId(sourceId) && parentProjectReadable(projectId) && isOwner(existing().ownerId);
+        allow list: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid && existing().projectId == projectId;
+        allow create: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(sourceId)
+          && isValidSource(incoming(), projectId)
+          && validTimestampCreate()
+          && parentProjectEditable(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(sourceId)
+          && isOwner(existing().ownerId)
+          && isValidSource(incoming(), projectId)
+          && validTimestampUpdate()
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && parentProjectEditable(projectId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'authors', 'year', 'publicationPlace', 'publisherOrJournal', 'doiOrUrl', 'analyticalSummary', 'keyQuotes', 'credibilityLevel', 'language', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(sourceId)
+          && isOwner(existing().ownerId)
+          && parentProjectEditable(projectId);
+      }
+
+      // Chapter Versions Subcollection (Version History)
+      match /chapterVersions/{versionId} {
+        allow get: if isValidId(projectId) && isValidId(versionId) && parentProjectReadable(projectId) && isOwner(existing().ownerId);
+        allow list: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid && existing().projectId == projectId;
+        allow create: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(versionId)
+          && isValidChapterVersion(incoming(), projectId)
+          && validTimestampCreate()
+          && parentProjectEditable(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(versionId)
+          && isOwner(existing().ownerId)
+          && isValidChapterVersion(incoming(), projectId)
+          && validTimestampUpdate()
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().chapterId == existing().chapterId
+          && parentProjectEditable(projectId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(versionId)
+          && isOwner(existing().ownerId)
+          && parentProjectEditable(projectId);
+      }
+    }
+
+    // Scientific Code Diagnostics Collection
+    match /codeDiagnostics/{diagId} {
+      allow get: if isValidId(diagId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(diagId)
+        && isValidCodeDiag(incoming())
+        && validTimestampCreate();
+      allow update: if isVerifiedUser()
+        && isValidId(diagId)
+        && isOwner(existing().ownerId)
+        && isValidCodeDiag(incoming())
+        && validTimestampUpdate()
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fixedCode', 'diagnosisArabic', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(diagId)
+        && isOwner(existing().ownerId);
+    }
+  }
+}
